@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+
+{% block title %}Invoice Preview - {{ invoice.invoice_number }}{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col">
+        <h1 class="text-white">Invoice Preview</h1>
+    </div>
+    <div class="col-auto">
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-light me-2">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+        <button class="btn btn-success me-2" onclick="sendEmail()">
+            <i class="fas fa-envelope"></i> Send Email
+        </button>
+        <a href="{% url 'download_pdf' invoice.id %}" class="btn btn-primary">
+            <i class="fas fa-download"></i> Download PDF
+        </a>
+    </div>
+</div>
+<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+
+<div class="card">
+    <div class="invoice-header">
+        <div class="row">
+            <div class="col-md-6">
+                <h2 class="mb-0">INVOICE</h2>
+                <p class="mb-0">Vetri Invoice System</p>
+            </div>
+            <div class="col-md-6 text-md-end">
+                <h4>{{ invoice.invoice_number }}</h4>
+                <p class="mb-0">Date: {{ invoice.invoice_date }}</p>
+                <p class="mb-0">Due Date: {{ invoice.due_date }}</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="invoice-content">
+        <!-- Customer Details -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <h5>Bill To:</h5>
+                <address>
+                    <strong>{{ invoice.customer.name }}</strong><br>
+                    {{ invoice.customer.address|linebreaks }}
+                    Email: {{ invoice.customer.email }}<br>
+                    Phone: {{ invoice.customer.phone }}
+                </address>
+            </div>
+            <div class="col-md-6 text-md-end">
+                <h5>Invoice Status:</h5>
+                <span class="badge bg-{% if invoice.status == 'paid' %}success{% elif invoice.status == 'sent' %}info{% elif invoice.status == 'overdue' %}danger{% else %}secondary{% endif %} fs-6">
+                    {{ invoice.get_status_display }}
+                </span>
+            </div>
+        </div>
+
+        <!-- Items Table -->
+        <div class="table-responsive mb-4">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Product/Service</th>
+                        <th>Price</th>
+                        <th>Quantity</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td>{{ item.product_name }}</td>
+                        <td>₹{{ item.price|floatformat:2 }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td>₹{{ item.total|floatformat:2 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Invoice Summary -->
+        <div class="row">
+            <div class="col-md-8">
+                {% if invoice.additional_info %}
+                <div class="additional-info">
+                    <h6>Additional Information:</h6>
+                    <p>{{ invoice.additional_info }}</p>
+                </div>
+                {% endif %}
+            </div>
+            <div class="col-md-4">
+                <div class="invoice-summary">
+                    <table class="table table-borderless">
+                        <tr>
+                            <td>Subtotal:</td>
+                            <td class="text-end">₹{{ invoice.subtotal|floatformat:2 }}</td>
+                        </tr>
+                        <tr>
+                            <td>GST ({{ invoice.gst_rate }}%):</td>
+                            <td class="text-end">₹{{ invoice.gst_amount|floatformat:2 }}</td>
+                        </tr>
+                        <tr class="table-dark">
+                            <td><strong>Total:</strong></td>
+                            <td class="text-end"><strong>₹{{ invoice.total_amount|floatformat:2 }}</strong></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function sendEmail() {
+    if (confirm('Send this invoice via email to {{ invoice.customer.email }}?')) {
+        fetch(`/send-email/{{ invoice.id }}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/json',
+            },
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('Email sent successfully!');
+            } else {
+                alert('Error sending email: ' + (data.error || 'Unknown error'));
+            }
+        })
+        .catch(error => {
+            alert('Error sending email');
+            console.error('Error:', error);
+        });
+    }
+}
+</script>
+{% endblock %}

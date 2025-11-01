@@ -1,0 +1,280 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if editing %}Edit Invoice{% else %}Create Invoice{% endif %} - Vetri Invoice System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col">
+        <h1 class="text-white mb-3">
+            {% if editing %}Edit Invoice{% else %}Create New Invoice{% endif %}
+        </h1>
+    </div>
+</div>
+
+<div class="card">
+    <div class="invoice-header">
+        <h3 class="mb-0">
+            <i class="fas fa-file-invoice"></i>
+            {% if editing %}Edit Invoice{% else %}Invoice Details{% endif %}
+        </h3>
+    </div>
+    
+    <div class="invoice-content">
+        <form method="post" id="invoiceForm">
+            {% csrf_token %}
+            <input type="hidden" id="items_data" name="items_data" value="">
+            
+            <!-- Customer Information -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <h4 class="section-title">
+                        <i class="fas fa-user"></i> Customer Information
+                    </h4>
+                    <hr>
+                </div>
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        {{ customer_form.name.label_tag }}
+                        {{ customer_form.name }}
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        {{ customer_form.email.label_tag }}
+                        {{ customer_form.email }}
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        {{ customer_form.phone.label_tag }}
+                        {{ customer_form.phone }}
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        {{ customer_form.address.label_tag }}
+                        {{ customer_form.address }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Invoice Information -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <h4 class="section-title">
+                        <i class="fas fa-calendar"></i> Invoice Information
+                    </h4>
+                    <hr>
+                </div>
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        {{ invoice_form.invoice_date.label_tag }}
+                        {{ invoice_form.invoice_date }}
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        {{ invoice_form.due_date.label_tag }}
+                        {{ invoice_form.due_date }}
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        {{ invoice_form.gst_rate.label_tag }}
+                        {{ invoice_form.gst_rate }}
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        {{ invoice_form.additional_info.label_tag }}
+                        {{ invoice_form.additional_info }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Product Information -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <h4 class="section-title d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-box"></i> Product Information</span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="addItem()">
+                            <i class="fas fa-plus"></i> Add Item
+                        </button>
+                    </h4>
+                    <hr>
+                </div>
+                <div class="col-12">
+                    <div class="table-responsive">
+                        <table class="table" id="itemsTable">
+                            <thead>
+                                <tr>
+                                    <th>Product Name</th>
+                                    <th>Price</th>
+                                    <th>Quantity</th>
+                                    <th>Total</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="itemsTableBody">
+                                {% if editing and items %}
+                                    {% for item in items %}
+                                    <tr>
+                                        <td><input type="text" class="form-control product-name" value="{{ item.product_name }}" required></td>
+                                        <td><input type="number" class="form-control price" value="{{ item.price }}" step="0.01" required></td>
+                                        <td><input type="number" class="form-control quantity" value="{{ item.quantity }}" required></td>
+                                        <td><input type="number" class="form-control total" readonly></td>
+                                        <td><button type="button" class="btn btn-danger btn-sm" onclick="removeItem(this)"><i class="fas fa-trash"></i></button></td>
+                                    </tr>
+                                    {% endfor %}
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Invoice Summary -->
+            <div class="row">
+                <div class="col-md-8"></div>
+                <div class="col-md-4">
+                    <div class="invoice-summary">
+                        <h5>Invoice Summary</h5>
+                        <div class="d-flex justify-content-between">
+                            <span>Subtotal:</span>
+                            <span id="subtotal">₹0.00</span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span>GST (<span id="gst-rate">18</span>%):</span>
+                            <span id="gst-amount">₹0.00</span>
+                        </div>
+                        <hr>
+                        <div class="d-flex justify-content-between">
+                            <strong>Total:</strong>
+                            <strong id="total-amount">₹0.00</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mt-4">
+                <div class="col-12 text-end">
+                    <a href="{% url 'dashboard' %}" class="btn btn-secondary me-2">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> {% if editing %}Update Invoice{% else %}Generate Invoice{% endif %}
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let itemCount = {% if editing and items %}{{ items.count }}{% else %}0{% endif %};
+
+function addItem() {
+    const tbody = document.getElementById('itemsTableBody');
+    const row = document.createElement('tr');
+    row.innerHTML = `
+        <td><input type="text" class="form-control product-name" required></td>
+        <td><input type="number" class="form-control price" step="0.01" required></td>
+        <td><input type="number" class="form-control quantity" required></td>
+        <td><input type="number" class="form-control total" readonly></td>
+        <td><button type="button" class="btn btn-danger btn-sm" onclick="removeItem(this)"><i class="fas fa-trash"></i></button></td>
+    `;
+    tbody.appendChild(row);
+    itemCount++;
+    
+    // Add event listeners for calculation
+    const priceInput = row.querySelector('.price');
+    const quantityInput = row.querySelector('.quantity');
+    priceInput.addEventListener('input', calculateRowTotal);
+    quantityInput.addEventListener('input', calculateRowTotal);
+}
+
+function removeItem(button) {
+    button.closest('tr').remove();
+    itemCount--;
+    calculateTotals();
+}
+
+function calculateRowTotal(event) {
+    const row = event.target.closest('tr');
+    const price = parseFloat(row.querySelector('.price').value) || 0;
+    const quantity = parseInt(row.querySelector('.quantity').value) || 0;
+    const total = price * quantity;
+    row.querySelector('.total').value = total.toFixed(2);
+    calculateTotals();
+}
+
+function calculateTotals() {
+    let subtotal = 0;
+    const rows = document.querySelectorAll('#itemsTableBody tr');
+    
+    rows.forEach(row => {
+        const price = parseFloat(row.querySelector('.price').value) || 0;
+        const quantity = parseInt(row.querySelector('.quantity').value) || 0;
+        const total = price * quantity;
+        row.querySelector('.total').value = total.toFixed(2);
+        subtotal += total;
+    });
+    
+    const gstRate = parseFloat(document.querySelector('#id_gst_rate').value) || 18;
+    const gstAmount = (subtotal * gstRate) / 100;
+    const totalAmount = subtotal + gstAmount;
+    
+    document.getElementById('subtotal').textContent = `₹${subtotal.toFixed(2)}`;
+    document.getElementById('gst-rate').textContent = gstRate;
+    document.getElementById('gst-amount').textContent = `₹${gstAmount.toFixed(2)}`;
+    document.getElementById('total-amount').textContent = `₹${totalAmount.toFixed(2)}`;
+}
+
+// Add event listeners
+document.addEventListener('DOMContentLoaded', function() {
+    // GST rate change listener
+    document.querySelector('#id_gst_rate').addEventListener('input', calculateTotals);
+    
+    // Add listeners to existing items (for edit mode)
+    document.querySelectorAll('.price, .quantity').forEach(input => {
+        input.addEventListener('input', calculateRowTotal);
+    });
+    
+    // Calculate initial totals
+    calculateTotals();
+    
+    // Form submission
+    document.getElementById('invoiceForm').addEventListener('submit', function(e) {
+        const items = [];
+        const rows = document.querySelectorAll('#itemsTableBody tr');
+        
+        rows.forEach(row => {
+            const productName = row.querySelector('.product-name').value;
+            const price = row.querySelector('.price').value;
+            const quantity = row.querySelector('.quantity').value;
+            
+            if (productName && price && quantity) {
+                items.push({
+                    product_name: productName,
+                    price: parseFloat(price),
+                    quantity: parseInt(quantity)
+                });
+            }
+        });
+        
+        if (items.length === 0) {
+            e.preventDefault();
+            alert('Please add at least one item to the invoice.');
+            return;
+        }
+        
+        document.getElementById('items_data').value = JSON.stringify(items);
+    });
+    
+    // Add first item if creating new invoice
+    {% if not editing %}
+    addItem();
+    {% endif %}
+});
+</script>
+{% endblock %}
